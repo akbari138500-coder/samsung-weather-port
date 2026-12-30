@@ -76,8 +76,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
+            ls -l SamsungWeather-1.7.40.31-port.apk
             adb install -r -g SamsungWeather-1.7.40.31-port.apk
             adb shell pm list packages | grep daemonapp
+            echo "=== STARTUP cold-as-installed (am start -W TotalTime ms) ==="
+            for i in 1 2 3 4 5; do adb shell am force-stop com.sec.android.daemonapp; sleep 2; adb shell am start -W -n com.sec.android.daemonapp/com.samsung.android.weather.app.AppLauncherActivity | grep -E 'TotalTime|WaitTime'; sleep 3; done
+            adb shell cmd package compile -f -m speed-profile com.sec.android.daemonapp || true
+            echo "=== STARTUP post-compile ==="
+            for i in 1 2 3 4 5; do adb shell am force-stop com.sec.android.daemonapp; sleep 2; adb shell am start -W -n com.sec.android.daemonapp/com.samsung.android.weather.app.AppLauncherActivity | grep -E 'TotalTime|WaitTime'; sleep 3; done
+            adb shell dumpsys package com.sec.android.daemonapp | grep -E 'codePath|versionName|primaryCpuAbi|extractNativeLibs' || true
             adb shell cmd appwidget list-providers | grep -i daemonapp || true
             adb logcat -c
             adb shell monkey -p com.sec.android.daemonapp -c android.intent.category.LAUNCHER 1 || adb shell am start -n com.sec.android.daemonapp/com.samsung.android.weather.app.AppLauncherActivity || true
