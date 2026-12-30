@@ -22,8 +22,18 @@ s = re.sub(r'(<uses-library android:name="(?:com\.samsung|com\.sec)[^"]*")/>',
            r'\1 android:required="false"/>', s)
 s = re.sub(r'(<uses-feature android:name="com\.samsung[^"]*")(?: android:required="true")?/>',
            r'\1 android:required="false"/>', s)
-# Melon-port lessons
-s = re.sub(r'android:extractNativeLibs="false"', 'android:extractNativeLibs="true"', s)
+# Optimization (2026-12-30): native libs are 2 tiny arm64 .so, page-aligned
+# by zipalign -P 16, so extractNativeLibs=false mmaps them from the APK
+# (no extraction, less disk). useEmbeddedDex: dex stored+aligned, loaded
+# in place. profileable shell=true enables ART profile capture/dump.
+s = re.sub(r'android:extractNativeLibs="true"', 'android:extractNativeLibs="false"', s)
+if 'extractNativeLibs' not in s:
+    s = s.replace('<application ', '<application android:extractNativeLibs="false" ', 1)
+if 'useEmbeddedDex' not in s:
+    s = s.replace('<application ', '<application android:useEmbeddedDex="true" ', 1)
+if 'profileable' not in s:
+    s = s.replace('</application>',
+                  '    <profileable android:shell="true"/>\n    </application>', 1)
 if 'requestLegacyExternalStorage' not in s:
     s = s.replace('<application ', '<application android:requestLegacyExternalStorage="true" ', 1)
 # Weather hides launcher activity (daemon); enable AppLauncherActivity
@@ -35,6 +45,38 @@ def _enable_launcher(m):
 s = re.sub(r'<activity(?:-alias)?\b[^>]*>', _enable_launcher, s)
 print('manifest patched; launcher present:', 'AppLauncherActivity' in s)
 open(manifest, 'w').write(s)
+
+# --- Locale shrink: keep fa + en (+ default + non-locale qualifiers) ---
+# resources.arsc was 8.84 MiB with 318 values-* dirs. Drop values-<lang>
+# (incl. -rXX region, b+..., -vNN suffix) for lang not in {fa,en}, carrier
+# values-mcc* (US/JP/KR/CN; Iran 432 absent), and locale drawable/layout
+# dirs where every file has a default counterpart to fall back to.
+KEEP_LANG = {'fa', 'en'}
+res_dir = os.path.join(root, 'res')
+dropped_dirs = dropped_files = 0
+if os.path.isdir(res_dir):
+    for d in sorted(os.listdir(res_dir)):
+        p = os.path.join(res_dir, d)
+        if not os.path.isdir(p):
+            continue
+        drop = False
+        m = re.match(r'values-(?:b\+)?([a-z]{2,3})(?:\+.*|-r[A-Z]{2})?(?:-v\d+)?$', d)
+        if m and m.group(1) not in KEEP_LANG:
+            drop = True
+        if re.match(r'values-mcc\d+', d):
+            drop = True
+        m2 = re.match(r'(drawable|layout|menu|xml|color|anim|raw)-([a-z]{2,3})(?:-.*)?$', d)
+        if m2 and m2.group(2) not in KEEP_LANG:
+            base = os.path.join(res_dir, m2.group(1))
+            files = os.listdir(p)
+            # only drop if default fallback exists for every file
+            if files and all(os.path.exists(os.path.join(base, f)) for f in files):
+                drop = True
+        if drop:
+            dropped_files += len(os.listdir(p))
+            shutil.rmtree(p)
+            dropped_dirs += 1
+print(f'locale shrink: dropped {dropped_dirs} res dirs ({dropped_files} files), kept fa/en')
 yml = os.path.join(root, 'apktool.yml')
 if os.path.exists(yml):
     y = open(yml).read()
