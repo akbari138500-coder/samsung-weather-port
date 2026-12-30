@@ -80,7 +80,7 @@ jobs:
             adb shell pm list packages | grep daemonapp
             adb shell cmd appwidget list-providers | grep -i daemonapp || true
             adb logcat -c
-            adb shell monkey -p com.sec.android.daemonapp -c android.intent.category.LAUNCHER 1 || adb shell am start -n com.sec.android.daemonapp/.AppLauncherActivity || true
+            adb shell monkey -p com.sec.android.daemonapp -c android.intent.category.LAUNCHER 1 || adb shell am start -n com.sec.android.daemonapp/com.samsung.android.weather.app.AppLauncherActivity || true
             sleep 20
             adb exec-out screencap -p > smoke.png
             adb logcat -d > logcat.txt
