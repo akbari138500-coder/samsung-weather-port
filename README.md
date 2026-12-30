@@ -7,3 +7,13 @@ Samsung uses-library/feature optional, generated stubs with contract-safe
 defaults, sem* methods/fields neutralised, SEM=160000, extractNativeLibs +
 legacy storage, launcher activity enabled. Emulator smoke gate in CI.
 Public repo: CI signing key is effectively public.
+
+Optimization 2026-12-30: locale shrink to fa/en (+default/non-locale
+qualifiers; 155 res dirs dropped, resources.arsc 8.84->~3.6 MiB),
+extractNativeLibs=false (2 tiny arm64 .so, zipalign -P 16),
+useEmbeddedDex=true, profileable shell=true, v1 signing off (minSdk 28,
+v2/v3 only). Already arm64-only. Shipped baseline.prof checksums match
+Samsung's original dex, not the apktool-rebuilt dex, so ART likely
+ignores it; regeneration needs a 2-stage profile capture (profgen) and
+was not feasible in this pass. Room schema assets kept (runtime DB
+creation reads them). Startup measured in CI smoke (am start -W).
