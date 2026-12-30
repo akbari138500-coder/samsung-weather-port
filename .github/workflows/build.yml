@@ -30,7 +30,9 @@ jobs:
           tail -40 AUDIT.md
           python3 patches/patch.py decoded stubs
           java -jar apktool.jar b decoded -o unsigned.apk
-          ./build-tools/zipalign -f -p 4 unsigned.apk aligned.apk
+          ./build-tools/zipalign -f -P 16 4 unsigned.apk aligned.apk
+          ./build-tools/zipalign -c -v 4 aligned.apk | tail -2
+          ls -l unsigned.apk aligned.apk
       - name: Sign
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
@@ -43,10 +45,12 @@ jobs:
             PASS=sweatherport
             echo "::warning::Ephemeral CI keystore; save port.jks artifact as KEYSTORE_B64 secret."
           fi
-          ./build-tools/apksigner sign --ks port.jks --ks-pass pass:$PASS --key-pass pass:$PASS --out SamsungWeather-1.7.40.31-port.apk aligned.apk
+          ./build-tools/apksigner sign --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --ks port.jks --ks-pass pass:$PASS --key-pass pass:$PASS --out SamsungWeather-1.7.40.31-port.apk aligned.apk
           ./build-tools/apksigner verify --verbose SamsungWeather-1.7.40.31-port.apk
           ./build-tools/aapt2 dump badging SamsungWeather-1.7.40.31-port.apk | head -4
           sha256sum SamsungWeather-1.7.40.31-port.apk
+          ls -l SamsungWeather-1.7.40.31-port.apk
+          python3 -c "import zipfile;z=zipfile.ZipFile('SamsungWeather-1.7.40.31-port.apk');print('entries',len(z.infolist()));[print(i.filename,round(i.file_size/1048576,2),'MiB') for i in sorted(z.infolist(),key=lambda x:-x.compress_size)[:8]]"
       - uses: actions/upload-artifact@v4
         with:
           name: SamsungWeather-port
