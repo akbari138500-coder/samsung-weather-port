@@ -1,0 +1,5 @@
+work/
+*.apk
+*.jks
+stubs/
+AUDIT.md
