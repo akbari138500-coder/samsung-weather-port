@@ -27,10 +27,12 @@ s = re.sub(r'android:extractNativeLibs="false"', 'android:extractNativeLibs="tru
 if 'requestLegacyExternalStorage' not in s:
     s = s.replace('<application ', '<application android:requestLegacyExternalStorage="true" ', 1)
 # Weather hides launcher activity (daemon); enable AppLauncherActivity
-s = re.sub(r'(<activity[^>]*AppLauncherActivity"[^>]*?)android:enabled="false"',
-           r'\1android:enabled="true"', s)
-s = re.sub(r'(<activity-alias[^>]*?)android:enabled="false"([^>]*AppLauncherActivity)',
-           r'\1android:enabled="true"\2', s)
+def _enable_launcher(m):
+    tag = m.group(0)
+    if 'AppLauncherActivity' in tag:
+        tag = tag.replace('android:enabled="false"', 'android:enabled="true"')
+    return tag
+s = re.sub(r'<activity(?:-alias)?\b[^>]*>', _enable_launcher, s)
 print('manifest patched; launcher present:', 'AppLauncherActivity' in s)
 open(manifest, 'w').write(s)
 yml = os.path.join(root, 'apktool.yml')
